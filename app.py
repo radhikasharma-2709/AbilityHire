@@ -1,14 +1,25 @@
 from flask import Flask, render_template, request, redirect, session
 import pymysql
-import config
 import bcrypt
 import os
 import uuid
+
 from werkzeug.utils import secure_filename
+
+# Local config is optional.
+# Render will use environment variables instead.
+try:
+    import config
+except ImportError:
+    config = None
+
 
 app = Flask(__name__)
 
-app.secret_key = os.environ.get("SECRET_KEY", "abilityhire_local_secret")
+app.secret_key = os.environ.get(
+    "SECRET_KEY",
+    "abilityhire_local_secret"
+)
 
 
 # =====================================
@@ -17,11 +28,29 @@ app.secret_key = os.environ.get("SECRET_KEY", "abilityhire_local_secret")
 
 def get_connection():
 
-    db_host = os.environ.get("DB_HOST", config.DB_HOST)
-    db_user = os.environ.get("DB_USER", config.DB_USER)
-    db_password = os.environ.get("DB_PASSWORD", config.DB_PASSWORD)
-    db_name = os.environ.get("DB_NAME", config.DB_NAME)
+    db_host = os.environ.get("DB_HOST") or (
+        config.DB_HOST if config else None
+    )
+
+    db_user = os.environ.get("DB_USER") or (
+        config.DB_USER if config else None
+    )
+
+    db_password = os.environ.get("DB_PASSWORD") or (
+        config.DB_PASSWORD if config else None
+    )
+
+    db_name = os.environ.get("DB_NAME") or (
+        config.DB_NAME if config else None
+    )
+
     db_port = int(os.environ.get("DB_PORT", 3306))
+
+    if not all([db_host, db_user, db_password, db_name]):
+        raise RuntimeError(
+            "Database configuration is missing. "
+            "Check your environment variables or config.py."
+        )
 
     connection_settings = {
         "host": db_host,
@@ -34,10 +63,14 @@ def get_connection():
 
     # TiDB Cloud TLS connection
     if os.environ.get("DB_HOST"):
+
         ca_path = os.environ.get(
             "DB_SSL_CA",
-            os.path.join(app.root_path, "certs", "tidb-ca.pem")
+            "certs/tidb-ca.pem"
         )
+
+        if not os.path.isabs(ca_path):
+            ca_path = os.path.join(app.root_path, ca_path)
 
         connection_settings["ssl"] = {
             "ca": ca_path
@@ -47,11 +80,22 @@ def get_connection():
 
 
 # =====================================
+# HEALTH CHECK
+# =====================================
+
+@app.route("/healthz")
+def healthz():
+    return "OK", 200
+
+
+# =====================================
 # RESUME SETTINGS
 # =====================================
 
 UPLOAD_FOLDER = os.path.join(
-    app.root_path, "static", "resumes"
+    app.root_path,
+    "static",
+    "resumes"
 )
 
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
@@ -61,9 +105,11 @@ ALLOWED_EXTENSIONS = {"pdf", "doc", "docx"}
 
 
 def allowed_file(filename):
+
     return (
         "." in filename
-        and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+        and filename.rsplit(".", 1)[1].lower()
+        in ALLOWED_EXTENSIONS
     )
 
 
@@ -73,6 +119,7 @@ def allowed_file(filename):
 
 @app.route("/")
 def index():
+
     return render_template("index.html")
 
 
@@ -105,6 +152,7 @@ def register():
         connection = get_connection()
 
         try:
+
             with connection.cursor() as cursor:
 
                 cursor.execute(
@@ -113,17 +161,27 @@ def register():
                     (full_name, email, password, phone, role)
                     VALUES (%s, %s, %s, %s, %s)
                     """,
-                    (full_name, email, hashed_password, phone, role)
+                    (
+                        full_name,
+                        email,
+                        hashed_password,
+                        phone,
+                        role
+                    )
                 )
 
             connection.commit()
+
             return redirect("/login")
 
         except pymysql.err.IntegrityError:
+
             connection.rollback()
+
             return "Email already registered."
 
         finally:
+
             connection.close()
 
     return render_template("register.html")
@@ -147,6 +205,7 @@ def login():
         connection = get_connection()
 
         try:
+
             with connection.cursor() as cursor:
 
                 cursor.execute(
@@ -162,6 +221,7 @@ def login():
             ):
 
                 session.clear()
+
                 session["user"] = user["full_name"]
                 session["user_id"] = user["id"]
                 session["email"] = user["email"]
@@ -172,6 +232,7 @@ def login():
             return "Invalid Email or Password."
 
         finally:
+
             connection.close()
 
     return render_template("login.html")
@@ -191,10 +252,18 @@ def dashboard():
     name = session.get("user")
 
     if role == "candidate":
-        return render_template("candidate_dashboard.html", name=name)
+
+        return render_template(
+            "candidate_dashboard.html",
+            name=name
+        )
 
     elif role == "employer":
-        return render_template("employer_dashboard.html", name=name)
+
+        return render_template(
+            "employer_dashboard.html",
+            name=name
+        )
 
     return redirect("/login")
 
@@ -209,6 +278,7 @@ def jobs():
     connection = get_connection()
 
     try:
+
         with connection.cursor() as cursor:
 
             cursor.execute(
@@ -230,9 +300,13 @@ def jobs():
 
             job_list = cursor.fetchall()
 
-        return render_template("jobs.html", jobs=job_list)
+        return render_template(
+            "jobs.html",
+            jobs=job_list
+        )
 
     finally:
+
         connection.close()
 
 
@@ -258,9 +332,11 @@ def apply(job_id):
         return "Only PDF, DOC and DOCX files are allowed."
 
     connection = get_connection()
+
     saved_file_path = None
 
     try:
+
         with connection.cursor() as cursor:
 
             cursor.execute(
@@ -285,13 +361,17 @@ def apply(job_id):
 
             os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-            original_name = secure_filename(resume_file.filename)
+            original_name = secure_filename(
+                resume_file.filename
+            )
+
             extension = original_name.rsplit(".", 1)[1].lower()
 
             filename = f"{uuid.uuid4().hex}.{extension}"
 
             saved_file_path = os.path.join(
-                UPLOAD_FOLDER, filename
+                UPLOAD_FOLDER,
+                filename
             )
 
             resume_file.save(saved_file_path)
@@ -304,13 +384,19 @@ def apply(job_id):
                 (user_id, job_id, resume)
                 VALUES (%s, %s, %s)
                 """,
-                (session["user_id"], job_id, resume_path)
+                (
+                    session["user_id"],
+                    job_id,
+                    resume_path
+                )
             )
 
         connection.commit()
+
         return redirect("/my-applications")
 
     except Exception:
+
         connection.rollback()
 
         if saved_file_path and os.path.exists(saved_file_path):
@@ -319,6 +405,7 @@ def apply(job_id):
         raise
 
     finally:
+
         connection.close()
 
 
@@ -356,6 +443,7 @@ def post_job():
         connection = get_connection()
 
         try:
+
             with connection.cursor() as cursor:
 
                 cursor.execute(
@@ -370,6 +458,7 @@ def post_job():
                 company = cursor.fetchone()
 
                 if company:
+
                     company_id = company["company_id"]
 
                     cursor.execute(
@@ -377,7 +466,9 @@ def post_job():
                         UPDATE companies
                         SET company_name = %s,
                             phone = (
-                                SELECT phone FROM users WHERE id = %s
+                                SELECT phone
+                                FROM users
+                                WHERE id = %s
                             ),
                             location = %s
                         WHERE company_id = %s
@@ -391,6 +482,7 @@ def post_job():
                     )
 
                 else:
+
                     cursor.execute(
                         """
                         INSERT INTO companies
@@ -432,13 +524,17 @@ def post_job():
                 )
 
             connection.commit()
+
             return redirect("/my-jobs")
 
         except Exception:
+
             connection.rollback()
+
             raise
 
         finally:
+
             connection.close()
 
     return render_template("post_job.html")
@@ -460,6 +556,7 @@ def my_jobs():
     connection = get_connection()
 
     try:
+
         with connection.cursor() as cursor:
 
             cursor.execute(
@@ -476,9 +573,13 @@ def my_jobs():
 
             job_list = cursor.fetchall()
 
-        return render_template("my_jobs.html", jobs=job_list)
+        return render_template(
+            "my_jobs.html",
+            jobs=job_list
+        )
 
     finally:
+
         connection.close()
 
 
@@ -498,6 +599,7 @@ def my_applications():
     connection = get_connection()
 
     try:
+
         with connection.cursor() as cursor:
 
             cursor.execute(
@@ -529,6 +631,7 @@ def my_applications():
         )
 
     finally:
+
         connection.close()
 
 
@@ -548,6 +651,7 @@ def employer_applications():
     connection = get_connection()
 
     try:
+
         with connection.cursor() as cursor:
 
             cursor.execute(
@@ -581,6 +685,7 @@ def employer_applications():
         )
 
     finally:
+
         connection.close()
 
 
@@ -608,6 +713,7 @@ def update_application(application_id):
     connection = get_connection()
 
     try:
+
         with connection.cursor() as cursor:
 
             cursor.execute(
@@ -621,13 +727,19 @@ def update_application(application_id):
                 WHERE applications.application_id = %s
                 AND companies.email = %s
                 """,
-                (status, application_id, session["email"])
+                (
+                    status,
+                    application_id,
+                    session["email"]
+                )
             )
 
         connection.commit()
+
         return redirect("/employer-applications")
 
     finally:
+
         connection.close()
 
 
@@ -639,6 +751,7 @@ def update_application(application_id):
 def logout():
 
     session.clear()
+
     return redirect("/login")
 
 
@@ -647,4 +760,5 @@ def logout():
 # =====================================
 
 if __name__ == "__main__":
+
     app.run(debug=True)
