@@ -1,0 +1,80 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Available Jobs | AbilityHire</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header>
+    <nav class="navbar">
+        <div class="logo">
+            <img src="{{ url_for('static', filename='logo m.png') }}" alt="AbilityHire">
+            <span>AbilityHire</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="{{ url_for('index') }}">Home</a></li>
+            <li><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+            <li><a href="{{ url_for('logout') }}">Logout</a></li>
+        </ul>
+    </nav>
+</header>
+
+<section class="dashboard-container">
+    <h2 class="section-title">Available Jobs</h2>
+    <p class="section-subtitle">Find the right opportunity for your abilities.</p>
+
+    <div class="dashboard-cards">
+
+        {% for job in jobs %}
+        <div class="dashboard-card">
+
+            <h3>{{ job.job_title }}</h3>
+
+            <p><strong>Company:</strong> {{ job.company_name }}</p>
+            <p><strong>Location:</strong> {{ job.location }}</p>
+            <p><strong>Salary:</strong> {{ job.salary or 'Not specified' }}</p>
+            <p><strong>Job Type:</strong> {{ job.job_type }}</p>
+
+            <p>{{ job.job_description }}</p>
+
+            {% if session.get('role') == 'candidate' %}
+
+            <form action="{{ url_for('apply', job_id=job.job_id) }}"
+                  method="POST" enctype="multipart/form-data">
+
+                <label for="resume{{ job.job_id }}">Upload Resume</label>
+
+                <input type="file"
+                       id="resume{{ job.job_id }}"
+                       name="resume"
+                       accept=".pdf,.doc,.docx"
+                       required>
+
+                <button type="submit" class="btn">Apply Now</button>
+            </form>
+
+            {% elif session.get('role') == 'employer' %}
+
+            <p>Employers cannot apply for jobs.</p>
+
+            {% else %}
+
+            <a href="{{ url_for('login') }}" class="btn">Login to Apply</a>
+
+            {% endif %}
+
+        </div>
+        {% else %}
+        <p>No jobs available at the moment.</p>
+        {% endfor %}
+
+    </div>
+</section>
+
+</body>
+</html>
+```

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Applications | AbilityHire</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header>
+    <nav class="navbar">
+        <div class="logo">
+            <img src="{{ url_for('static', filename='logo m.png') }}" alt="AbilityHire">
+            <span>AbilityHire</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+            <li><a href="{{ url_for('my_jobs') }}">My Jobs</a></li>
+            <li><a href="{{ url_for('logout') }}">Logout</a></li>
+        </ul>
+    </nav>
+</header>
+
+<section class="dashboard-container">
+
+    <h2 class="section-title">Received Applications</h2>
+
+    <div class="dashboard-cards">
+
+        {% for application in applications %}
+        <div class="dashboard-card">
+
+            <h3>{{ application.job_title }}</h3>
+
+            <p><strong>Candidate:</strong> {{ application.full_name }}</p>
+            <p><strong>Email:</strong> {{ application.email }}</p>
+            <p><strong>Applied On:</strong> {{ application.applied_at }}</p>
+            <p><strong>Current Status:</strong> {{ application.status }}</p>
+
+            {% if application.resume %}
+            <a href="{{ application.resume }}" target="_blank" class="btn">
+                View Resume
+            </a>
+            {% endif %}
+
+            <form action="{{ url_for('update_application', application_id=application.application_id) }}"
+                  method="POST">
+
+                <label>Update Application Status</label>
+
+                <select name="status" required>
+                    <option value="Pending" {% if application.status == 'Pending' %}selected{% endif %}>Pending</option>
+                    <option value="Accepted" {% if application.status == 'Accepted' %}selected{% endif %}>Accepted</option>
+                    <option value="Rejected" {% if application.status == 'Rejected' %}selected{% endif %}>Rejected</option>
+                </select>
+
+                <button type="submit" class="btn">Update Status</button>
+
+            </form>
+
+        </div>
+        {% else %}
+        <p>No applications received yet.</p>
+        {% endfor %}
+
+    </div>
+
+</section>
+
+</body>
+</html>

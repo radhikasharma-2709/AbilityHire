@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post a Job | AbilityHire</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header>
+    <nav class="navbar">
+        <div class="logo">
+            <img src="{{ url_for('static', filename='logo m.png') }}" alt="AbilityHire">
+            <span>AbilityHire</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+            <li><a href="{{ url_for('my_jobs') }}">My Jobs</a></li>
+            <li><a href="{{ url_for('logout') }}">Logout</a></li>
+        </ul>
+    </nav>
+</header>
+
+<section class="auth-container">
+    <div class="auth-box">
+
+        <h2>Post a New Job</h2>
+        <p>Share an opportunity with talented candidates.</p>
+
+        <form action="{{ url_for('post_job') }}" method="POST">
+
+            <label>Company Name</label>
+            <input type="text" name="company_name" placeholder="Enter company name" required>
+
+            <label>Job Title</label>
+            <input type="text" name="job_title" placeholder="Enter job title" required>
+
+            <label>Job Description</label>
+            <textarea name="job_description" placeholder="Describe the job" rows="5" required></textarea>
+
+            <label>Location</label>
+            <input type="text" name="location" placeholder="Enter job location" required>
+
+            <label>Salary</label>
+            <input type="text" name="salary" placeholder="Enter salary">
+
+            <label>Job Type</label>
+            <select name="job_type" required>
+                <option value="">Select job type</option>
+                <option value="Full Time">Full Time</option>
+                <option value="Part Time">Part Time</option>
+                <option value="Work From Home">Work From Home</option>
+                <option value="Internship">Internship</option>
+            </select>
+
+            <button type="submit" class="btn">Post Job</button>
+
+        </form>
+
+    </div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,62 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employer Dashboard | AbilityHire</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+
+<header>
+    <nav class="navbar">
+        <div class="logo">
+            <img src="{{ url_for('static', filename='logo m.png') }}" alt="AbilityHire">
+            <span>AbilityHire</span>
+        </div>
+
+        <ul class="nav-links">
+            <li><a href="{{ url_for('index') }}">Home</a></li>
+            <li><a href="{{ url_for('jobs') }}">Jobs</a></li>
+            <li><a href="{{ url_for('logout') }}">Logout</a></li>
+        </ul>
+    </nav>
+</header>
+
+<section class="dashboard-container">
+
+    <h2>Welcome, {{ name }}!</h2>
+    <p>Manage your job postings and applications here.</p>
+
+    <div class="dashboard-cards">
+
+        <div class="dashboard-card">
+            <i class="fas fa-plus-circle"></i>
+            <h3>Post a Job</h3>
+            <p>Create new job opportunities for candidates.</p>
+            <a href="{{ url_for('post_job') }}" class="btn">Post Job</a>
+        </div>
+
+        <div class="dashboard-card">
+            <i class="fas fa-briefcase"></i>
+            <h3>My Jobs</h3>
+            <p>Manage the jobs posted by your company.</p>
+            <a href="{{ url_for('my_jobs') }}" class="btn">View My Jobs</a>
+        </div>
+
+        <div class="dashboard-card">
+            <i class="fas fa-users"></i>
+            <h3>Applications</h3>
+            <p>View applications received from candidates.</p>
+            <a href="{{ url_for('employer_applications') }}" class="btn">View Applications</a>
+        </div>
+
+    </div>
+
+</section>
+
+</body>
+</html>
+```

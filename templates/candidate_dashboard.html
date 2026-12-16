@@ -1,0 +1,62 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Candidate Dashboard | AbilityHire</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+
+<header>
+    <nav class="navbar">
+        <div class="logo">
+            <img src="{{ url_for('static', filename='logo m.png') }}" alt="AbilityHire">
+            <span>AbilityHire</span>
+        </div>
+
+        <ul class="nav-links">
+            <li><a href="{{ url_for('index') }}">Home</a></li>
+            <li><a href="{{ url_for('jobs') }}">Find Jobs</a></li>
+            <li><a href="{{ url_for('my_applications') }}">My Applications</a></li>
+            <li><a href="{{ url_for('logout') }}">Logout</a></li>
+        </ul>
+    </nav>
+</header>
+
+<section class="dashboard-container">
+
+    <h2>Welcome, {{ name }}!</h2>
+    <p>Welcome to your AbilityHire Candidate Dashboard.</p>
+
+    <div class="dashboard-cards">
+
+        <div class="dashboard-card">
+            <i class="fas fa-search"></i>
+            <h3>Find Jobs</h3>
+            <p>Explore available job opportunities.</p>
+            <a href="{{ url_for('jobs') }}" class="btn">Explore Jobs</a>
+        </div>
+
+        <div class="dashboard-card">
+            <i class="fas fa-file-alt"></i>
+            <h3>My Applications</h3>
+            <p>View your submitted job applications.</p>
+            <a href="{{ url_for('my_applications') }}" class="btn">View Applications</a>
+        </div>
+
+        <div class="dashboard-card">
+            <i class="fas fa-user"></i>
+            <h3>My Profile</h3>
+            <p>Your account is registered with AbilityHire.</p>
+        </div>
+
+    </div>
+
+</section>
+
+</body>
+</html>
+```
