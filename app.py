@@ -7,12 +7,48 @@ import uuid
 from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
-app.secret_key = "abilityhire_secret_key"
+
+app.secret_key = os.environ.get("SECRET_KEY", "abilityhire_local_secret")
 
 
-# ==========================================
-# RESUME UPLOAD SETTINGS
-# ==========================================
+# =====================================
+# DATABASE CONNECTION
+# =====================================
+
+def get_connection():
+
+    db_host = os.environ.get("DB_HOST", config.DB_HOST)
+    db_user = os.environ.get("DB_USER", config.DB_USER)
+    db_password = os.environ.get("DB_PASSWORD", config.DB_PASSWORD)
+    db_name = os.environ.get("DB_NAME", config.DB_NAME)
+    db_port = int(os.environ.get("DB_PORT", 3306))
+
+    connection_settings = {
+        "host": db_host,
+        "user": db_user,
+        "password": db_password,
+        "database": db_name,
+        "port": db_port,
+        "cursorclass": pymysql.cursors.DictCursor
+    }
+
+    # TiDB Cloud TLS connection
+    if os.environ.get("DB_HOST"):
+        ca_path = os.environ.get(
+            "DB_SSL_CA",
+            os.path.join(app.root_path, "certs", "tidb-ca.pem")
+        )
+
+        connection_settings["ssl"] = {
+            "ca": ca_path
+        }
+
+    return pymysql.connect(**connection_settings)
+
+
+# =====================================
+# RESUME SETTINGS
+# =====================================
 
 UPLOAD_FOLDER = os.path.join(
     app.root_path, "static", "resumes"
@@ -31,35 +67,18 @@ def allowed_file(filename):
     )
 
 
-# ==========================================
-# DATABASE CONNECTION
-# ==========================================
-
-def get_connection():
-    return pymysql.connect(
-        host=config.DB_HOST,
-        user=config.DB_USER,
-        password=config.DB_PASSWORD,
-        database=config.DB_NAME,
-        cursorclass=pymysql.cursors.DictCursor
-    )
-
-
-print("Database Connection Ready!")
-
-
-# ==========================================
-# HOME PAGE
-# ==========================================
+# =====================================
+# HOME
+# =====================================
 
 @app.route("/")
 def index():
     return render_template("index.html")
 
 
-# ==========================================
-# USER REGISTRATION
-# ==========================================
+# =====================================
+# REGISTER
+# =====================================
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -88,14 +107,12 @@ def register():
         try:
             with connection.cursor() as cursor:
 
-                sql = """
-                INSERT INTO users
-                (full_name, email, password, phone, role)
-                VALUES (%s, %s, %s, %s, %s)
-                """
-
                 cursor.execute(
-                    sql,
+                    """
+                    INSERT INTO users
+                    (full_name, email, password, phone, role)
+                    VALUES (%s, %s, %s, %s, %s)
+                    """,
                     (full_name, email, hashed_password, phone, role)
                 )
 
@@ -104,7 +121,7 @@ def register():
 
         except pymysql.err.IntegrityError:
             connection.rollback()
-            return "Email already registered. Please use another email."
+            return "Email already registered."
 
         finally:
             connection.close()
@@ -112,9 +129,9 @@ def register():
     return render_template("register.html")
 
 
-# ==========================================
-# USER LOGIN
-# ==========================================
+# =====================================
+# LOGIN
+# =====================================
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -145,7 +162,6 @@ def login():
             ):
 
                 session.clear()
-
                 session["user"] = user["full_name"]
                 session["user_id"] = user["id"]
                 session["email"] = user["email"]
@@ -161,9 +177,9 @@ def login():
     return render_template("login.html")
 
 
-# ==========================================
-# USER DASHBOARD
-# ==========================================
+# =====================================
+# DASHBOARD
+# =====================================
 
 @app.route("/dashboard")
 def dashboard():
@@ -175,25 +191,17 @@ def dashboard():
     name = session.get("user")
 
     if role == "candidate":
-
-        return render_template(
-            "candidate_dashboard.html",
-            name=name
-        )
+        return render_template("candidate_dashboard.html", name=name)
 
     elif role == "employer":
-
-        return render_template(
-            "employer_dashboard.html",
-            name=name
-        )
+        return render_template("employer_dashboard.html", name=name)
 
     return redirect("/login")
 
 
-# ==========================================
-# DISPLAY ALL JOBS
-# ==========================================
+# =====================================
+# EXPLORE JOBS
+# =====================================
 
 @app.route("/jobs")
 def jobs():
@@ -203,22 +211,23 @@ def jobs():
     try:
         with connection.cursor() as cursor:
 
-            sql = """
-            SELECT
-                jobs.job_id,
-                jobs.job_title,
-                jobs.job_description,
-                jobs.location,
-                jobs.salary,
-                jobs.job_type,
-                companies.company_name
-            FROM jobs
-            INNER JOIN companies
-            ON jobs.company_id = companies.company_id
-            ORDER BY jobs.created_at DESC
-            """
+            cursor.execute(
+                """
+                SELECT
+                    jobs.job_id,
+                    jobs.job_title,
+                    jobs.job_description,
+                    jobs.location,
+                    jobs.salary,
+                    jobs.job_type,
+                    companies.company_name
+                FROM jobs
+                INNER JOIN companies
+                ON jobs.company_id = companies.company_id
+                ORDER BY jobs.created_at DESC
+                """
+            )
 
-            cursor.execute(sql)
             job_list = cursor.fetchall()
 
         return render_template("jobs.html", jobs=job_list)
@@ -227,9 +236,9 @@ def jobs():
         connection.close()
 
 
-# ==========================================
-# APPLY FOR JOB WITH RESUME UPLOAD
-# ==========================================
+# =====================================
+# APPLY FOR JOB
+# =====================================
 
 @app.route("/apply/<int:job_id>", methods=["POST"])
 def apply(job_id):
@@ -238,7 +247,7 @@ def apply(job_id):
         return redirect("/login")
 
     if session.get("role") != "candidate":
-        return "Only candidates can apply for jobs."
+        return "Only candidates can apply."
 
     resume_file = request.files.get("resume")
 
@@ -247,8 +256,6 @@ def apply(job_id):
 
     if not allowed_file(resume_file.filename):
         return "Only PDF, DOC and DOCX files are allowed."
-
-    user_id = session["user_id"]
 
     connection = get_connection()
     saved_file_path = None
@@ -270,7 +277,7 @@ def apply(job_id):
                 FROM applications
                 WHERE user_id = %s AND job_id = %s
                 """,
-                (user_id, job_id)
+                (session["user_id"], job_id)
             )
 
             if cursor.fetchone():
@@ -281,18 +288,15 @@ def apply(job_id):
             original_name = secure_filename(resume_file.filename)
             extension = original_name.rsplit(".", 1)[1].lower()
 
-            unique_name = (
-                f"{user_id}_{uuid.uuid4().hex}.{extension}"
-            )
+            filename = f"{uuid.uuid4().hex}.{extension}"
 
             saved_file_path = os.path.join(
-                UPLOAD_FOLDER,
-                unique_name
+                UPLOAD_FOLDER, filename
             )
 
             resume_file.save(saved_file_path)
 
-            resume_path = f"/static/resumes/{unique_name}"
+            resume_path = f"/static/resumes/{filename}"
 
             cursor.execute(
                 """
@@ -300,11 +304,10 @@ def apply(job_id):
                 (user_id, job_id, resume)
                 VALUES (%s, %s, %s)
                 """,
-                (user_id, job_id, resume_path)
+                (session["user_id"], job_id, resume_path)
             )
 
         connection.commit()
-
         return redirect("/my-applications")
 
     except Exception:
@@ -319,9 +322,9 @@ def apply(job_id):
         connection.close()
 
 
-# ==========================================
-# EMPLOYER: POST A JOB
-# ==========================================
+# =====================================
+# POST JOB
+# =====================================
 
 @app.route("/post-job", methods=["GET", "POST"])
 def post_job():
@@ -367,7 +370,6 @@ def post_job():
                 company = cursor.fetchone()
 
                 if company:
-
                     company_id = company["company_id"]
 
                     cursor.execute(
@@ -375,8 +377,7 @@ def post_job():
                         UPDATE companies
                         SET company_name = %s,
                             phone = (
-                                SELECT phone FROM users
-                                WHERE id = %s
+                                SELECT phone FROM users WHERE id = %s
                             ),
                             location = %s
                         WHERE company_id = %s
@@ -390,7 +391,6 @@ def post_job():
                     )
 
                 else:
-
                     cursor.execute(
                         """
                         INSERT INTO companies
@@ -444,9 +444,9 @@ def post_job():
     return render_template("post_job.html")
 
 
-# ==========================================
-# EMPLOYER: MY JOBS
-# ==========================================
+# =====================================
+# MY JOBS
+# =====================================
 
 @app.route("/my-jobs")
 def my_jobs():
@@ -464,9 +464,7 @@ def my_jobs():
 
             cursor.execute(
                 """
-                SELECT
-                    jobs.*,
-                    companies.company_name
+                SELECT jobs.*, companies.company_name
                 FROM jobs
                 INNER JOIN companies
                 ON jobs.company_id = companies.company_id
@@ -478,18 +476,15 @@ def my_jobs():
 
             job_list = cursor.fetchall()
 
-        return render_template(
-            "my_jobs.html",
-            jobs=job_list
-        )
+        return render_template("my_jobs.html", jobs=job_list)
 
     finally:
         connection.close()
 
 
-# ==========================================
-# CANDIDATE: MY APPLICATIONS
-# ==========================================
+# =====================================
+# MY APPLICATIONS
+# =====================================
 
 @app.route("/my-applications")
 def my_applications():
@@ -537,9 +532,9 @@ def my_applications():
         connection.close()
 
 
-# ==========================================
-# EMPLOYER: RECEIVED APPLICATIONS
-# ==========================================
+# =====================================
+# EMPLOYER APPLICATIONS
+# =====================================
 
 @app.route("/employer-applications")
 def employer_applications():
@@ -589,9 +584,9 @@ def employer_applications():
         connection.close()
 
 
-# ==========================================
-# EMPLOYER: UPDATE APPLICATION STATUS
-# ==========================================
+# =====================================
+# UPDATE APPLICATION STATUS
+# =====================================
 
 @app.route(
     "/update-application/<int:application_id>",
@@ -626,11 +621,7 @@ def update_application(application_id):
                 WHERE applications.application_id = %s
                 AND companies.email = %s
                 """,
-                (
-                    status,
-                    application_id,
-                    session["email"]
-                )
+                (status, application_id, session["email"])
             )
 
         connection.commit()
@@ -640,9 +631,9 @@ def update_application(application_id):
         connection.close()
 
 
-# ==========================================
+# =====================================
 # LOGOUT
-# ==========================================
+# =====================================
 
 @app.route("/logout")
 def logout():
@@ -651,9 +642,9 @@ def logout():
     return redirect("/login")
 
 
-# ==========================================
-# RUN APPLICATION
-# ==========================================
+# =====================================
+# RUN APP
+# =====================================
 
 if __name__ == "__main__":
     app.run(debug=True)
